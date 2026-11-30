@@ -1,0 +1,5 @@
+/bin/
+/.env
+/.env.*
+/server
+/server.exe

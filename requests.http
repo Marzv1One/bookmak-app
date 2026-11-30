@@ -1,0 +1,116 @@
+# Run in order in Kulala.nvim. Start with unused demo emails, or skip the
+# registration blocks on subsequent runs. Login/create/otherLogin must run
+# before requests referencing their responses. Replace refs by hand in clients
+# without Kulala's named-response JSONPath syntax.
+@base = http://localhost:8080
+@email = reader@example.test
+@otherEmail = another-reader@example.test
+@password = local-demo-password
+
+### Health
+GET {{base}}/healthz
+
+### Register (201)
+# @name register
+POST {{base}}/api/v1/auth/register
+Content-Type: application/json
+
+{"email":"{{email}}","password":"{{password}}"}
+
+### Duplicate registration (409)
+POST {{base}}/api/v1/auth/register
+Content-Type: application/json
+
+{"email":"{{email}}","password":"{{password}}"}
+
+### Login (200)
+# @name login
+POST {{base}}/api/v1/auth/login
+Content-Type: application/json
+
+{"email":"{{email}}","password":"{{password}}"}
+
+### Wrong password (401)
+POST {{base}}/api/v1/auth/login
+Content-Type: application/json
+
+{"email":"{{email}}","password":"not-the-right-password"}
+
+### Current user (200)
+GET {{base}}/api/v1/me
+Authorization: Bearer {{login.response.body.$.access_token}}
+
+### Missing token (401)
+GET {{base}}/api/v1/me
+
+### Create a bookmark (201)
+# @name create
+POST {{base}}/api/v1/bookmarks
+Authorization: Bearer {{login.response.body.$.access_token}}
+Content-Type: application/json
+
+{"title":"Go documentation","url":"https://go.dev/doc/","notes":"Start with Effective Go."}
+
+### List first page (200)
+GET {{base}}/api/v1/bookmarks?limit=20&offset=0
+Authorization: Bearer {{login.response.body.$.access_token}}
+
+### Fetch one bookmark (200)
+GET {{base}}/api/v1/bookmarks/{{create.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.access_token}}
+
+### Partial update; title and URL are unchanged (200)
+PATCH {{base}}/api/v1/bookmarks/{{create.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.access_token}}
+Content-Type: application/json
+
+{"notes":"Read the release notes next."}
+
+### Unknown field (400)
+POST {{base}}/api/v1/bookmarks
+Authorization: Bearer {{login.response.body.$.access_token}}
+Content-Type: application/json
+
+{"title":"Go","url":"https://go.dev/","unexpected":true}
+
+### Invalid URL (422)
+POST {{base}}/api/v1/bookmarks
+Authorization: Bearer {{login.response.body.$.access_token}}
+Content-Type: application/json
+
+{"title":"Invalid","url":"/relative/path"}
+
+### Empty PATCH (422)
+PATCH {{base}}/api/v1/bookmarks/{{create.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.access_token}}
+Content-Type: application/json
+
+{}
+
+### Register a different account (201)
+POST {{base}}/api/v1/auth/register
+Content-Type: application/json
+
+{"email":"{{otherEmail}}","password":"{{password}}"}
+
+### Login as the other account (200)
+# @name otherLogin
+POST {{base}}/api/v1/auth/login
+Content-Type: application/json
+
+{"email":"{{otherEmail}}","password":"{{password}}"}
+
+### Cross-owner read looks like a missing bookmark (404)
+GET {{base}}/api/v1/bookmarks/{{create.response.body.$.id}}
+Authorization: Bearer {{otherLogin.response.body.$.access_token}}
+
+### Delete as the owner (204)
+DELETE {{base}}/api/v1/bookmarks/{{create.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.access_token}}
+
+### Fetch the deleted bookmark (404)
+GET {{base}}/api/v1/bookmarks/{{create.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.access_token}}
+
+### Unregistered API route, not the SPA (404)
+GET {{base}}/api/v1/no-such-route

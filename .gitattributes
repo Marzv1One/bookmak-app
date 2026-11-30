@@ -1,0 +1,4 @@
+# Keep the embedded bundle byte-for-byte as built, including on Windows.
+internal/web/dist/** -text
+# The SvelteKit fallback generator emits an indented blank line.
+internal/web/dist/index.html whitespace=-blank-at-eol
